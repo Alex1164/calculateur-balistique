@@ -636,7 +636,7 @@
   </p>
 </noscript>
   <header class="entete">
-    <p class="surtitre">WMLRF · application balistique · <span id="version">version 1.4.1</span></p>
+    <p class="surtitre">WMLRF · application balistique · <span id="version">version 1.5.1</span></p>
     <h1>Balistique WMLRF</h1>
     <p class="chapeau">Correction d'élévation et de dérive, en mrad, pour la distance oblique lue au télémètre. Pris en compte : V0 selon la température (table ou pente), atmosphère, angle de site, dévers, vent 1, vent 2 et vent à distance, saut aérodynamique, Coriolis, dérive gyroscopique, traînée G7 ou importée, calibrations V0, CDF et DSF, décalage du zéro (Zero Height, Zero Offset), Sight Scale Factor, cible mobile, probabilité de toucher.</p>
   </header>
@@ -1146,11 +1146,12 @@
                 </div>
               </div>
               <div class="actions">
-                <button type="button" id="ap-reprendre">Reprendre dans la page</button>
+                <button type="button" id="ap-recevoir">Recevoir le profil choisi</button>
+                <button type="button" id="ap-recevoir-tous">Recevoir tous les profils</button>
                 <button type="button" id="ap-effacer">Effacer de l'appareil</button>
               </div>
               <p class="sortie-calcul sortie-ap" id="ap-sortie-profil" role="status"></p>
-              <span class="aide">L'appareil range les profils par leur nom : un profil envoyé remplace celui de même nom, sinon il prend une place libre (30 en tout). « Reprendre dans la page » ajoute au bloc Profils le profil choisi dans l'appareil, ou remplace celui de même nom.</span>
+              <span class="aide">L'appareil range les profils par leur nom : un profil envoyé remplace celui de même nom, sinon il prend une place libre (30 en tout). Un profil reçu s'ajoute au bloc Profils, ou remplace celui de même nom, après confirmation s'il est différent. Les valeurs retouchées sur l'appareil (menu Profil) ne sont pas reçues ; un envoi ou un effacement les efface.</span>
             </div>
             <div class="sous-bloc" id="ap-bloc-lieu">
               <p class="sous-titre">Lieu</p>
@@ -1177,11 +1178,9 @@
               <div class="actions">
                 <input type="file" id="ap-fichier" accept=".bin,.html,.htm,.gz">
                 <button type="button" id="ap-maj">Mettre à jour</button>
-                <button type="button" id="ap-page-programme" hidden>Revenir à la page du programme</button>
-                <a class="bouton" id="ap-page-ouvrir" href="/" hidden>Ouvrir la nouvelle page</a>
               </div>
               <p class="sortie-calcul sortie-ap" id="ap-sortie-maj" role="status"></p>
-              <span class="aide">Fichier « …_ota.bin » : programme de l'appareil, qui redémarre ensuite. Fichier « index.html » du dossier site/, ou sa version .gz : page de l'appareil, gardée à la place de celle de son programme.</span>
+              <span class="aide">Fichier « …_ota.bin » : programme de l'appareil, qui redémarre ensuite. Fichier « index.html » du dossier site/, ou sa version .gz : page de l'appareil, gardée à la place de celle de son programme, puis chargée. Page du programme : http://192.168.4.1/?page=programme.</span>
             </div>
             </div>
           </fieldset>
@@ -1397,6 +1396,8 @@
       <div>
         <h3>Versions</h3>
         <ul id="versions">
+          <li data-version="1.5.1"><b>1.5.1</b> · 8 décembre 2026 : bloc « Appareil WMLRF », mise à jour : la page envoyée à l'appareil se charge aussitôt, sans « Ouvrir la nouvelle page » ; « Revenir à la page du programme » retiré (page du programme toujours à http://192.168.4.1/?page=programme).</li>
+          <li data-version="1.5.0"><b>1.5.0</b> · 8 décembre 2026 : bloc « Appareil WMLRF », profils : « Recevoir « nom » », le profil choisi dans la liste « Dans l'appareil » (à la place de « Reprendre dans la page »), et « Recevoir tous les profils » ; un profil reçu remplace celui de même nom de la page, après confirmation s'il est différent.</li>
           <li data-version="1.4.1"><b>1.4.1</b> · 8 décembre 2026 : profils reçus de l'autre page : bandeau seulement pour un profil nouveau ou changé ; un profil déjà ajouté ou ignoré n'est plus redemandé tant qu'il n'a pas changé dans l'autre page.</li>
           <li data-version="1.4.0"><b>1.4.0</b> · 18 novembre 2026 : bloc « Appareil WMLRF » simplifié : hors de l'appareil, un seul bouton, « Ouvrir la page de l'appareil », qui emporte les profils, ajoutés et envoyés à l'appareil en un appui à l'arrivée ; profils envoyés par leur nom, sans choix d'emplacement ; une seule « Mise à jour », pour le programme comme pour la page.</li>
           <li data-version="1.3.0"><b>1.3.0</b> · 18 novembre 2026 : bloc « Appareil WMLRF » : page de l'appareil servie (origine, taille), envoi d'une nouvelle page sans nouvelle version de son programme, retour à la page du programme.</li>
@@ -1529,7 +1530,7 @@
   // modification publiée ; nouvelle fonction : mineur ; correction ou texte : correctif ; profil enregistré ou données
   // échangées avec l'appareil devenus incompatibles : majeur. Ajouter la ligne correspondante à la liste des versions
   // de calculateur.html (avis de mise à jour).
-  const VERSION = '1.4.1';
+  const VERSION = '1.5.1';
 
   // ---------------------------------------------------------------------------
   // Constantes et sources
@@ -3856,6 +3857,13 @@
       minuterie: setTimeout(() => { bouton.textContent = texte; confirmations.delete(bouton); }, 5000) });
     return false;
   }
+  function annulerConfirmation(bouton) { // texte du bouton rendu, sans attendre la fin des 5 s
+    const c = confirmations.get(bouton);
+    if (!c) return;
+    clearTimeout(c.minuterie);
+    bouton.textContent = c.texte;
+    confirmations.delete(bouton);
+  }
   function supprimerProfil() {
     const p = profilCourant();
     if (profils.profils.length < 2 || !confirme($('pr-supprimer'), p.id, 'Confirmer la suppression')) return;
@@ -4065,9 +4073,13 @@
     }
   }
   function majBoutonsAppareil() {
-    const relie = !!appareil, occupe = relie && $('ap-rang').value !== '';
+    const relie = !!appareil, sel = $('ap-rang'), occupe = relie && sel.value !== '';
     ['ap-envoyer', 'ap-envoyer-tous', 'ap-lieu', 'ap-maj'].forEach(id => { $(id).disabled = !relie; });
-    ['ap-reprendre', 'ap-effacer'].forEach(id => { $(id).disabled = !occupe; });
+    ['ap-recevoir', 'ap-effacer'].forEach(id => { $(id).disabled = !occupe; });
+    $('ap-recevoir-tous').disabled = !(relie && appareil.profils.length);
+    // « Recevoir « nom » » : profil choisi dans « Dans l'appareil » ; un autre choix abandonne la confirmation en cours.
+    annulerConfirmation($('ap-recevoir'));
+    $('ap-recevoir').textContent = occupe ? 'Recevoir « ' + sel.options[sel.selectedIndex].textContent + ' »' : 'Recevoir le profil choisi';
     majPageAppareil();
   }
   // Liste « Dans l'appareil » : ses profils seulement, par leur nom ; la place (rang) reste en valeur.
@@ -4174,32 +4186,109 @@
   async function envoyerTous() {
     if (appareil) await envoyerProfils(parNom(profils.profils));
   }
-  // Profil d'un emplacement : ajouté à la liste de la page, ou à la place du profil de même nom (après confirmation
-  // s'ils diffèrent), puis affiché.
-  async function reprendreProfil() {
+  // ----- réception des profils de l'appareil -----
+  // Enregistrement lu (GET /api/v0/profils/<rang>, tel que reçu par l'appareil, sans ses retouches) → { nom, etat } de la
+  // page. Un profil sans les champs de la page est refusé ; nom manquant ou trop long : « Emplacement n ».
+  function profilRecu(rec, rang) {
+    const etat = rec && rec.etat;
+    if (!etat || typeof etat !== 'object' || typeof etat['p-poids'] !== 'string') {
+      throw new Error('profil sans les champs de la page, envoyé autrement que par elle');
+    }
+    let nom = nomNettoye(rec.nom);
+    if (!nom || octets(nom) > NOM_OCTETS_MAX) nom = nomLibre('Emplacement ' + (rang + 1));
+    return { nom: nom, etat: etatProfil(etat) };
+  }
+  function differe(r) { // la page a un profil de ce nom, différent
+    const p = profils.profils.find(x => x.nom === r.nom);
+    return !!p && JSON.stringify(p.etat) !== JSON.stringify(r.etat);
+  }
+  function prendreRecus(liste) { // ajoutés à la liste, ou à la place de ceux de même nom ; rend les comptes
+    const n = { ajoutes: 0, remplaces: 0, identiques: 0, courant: false, dernier: null };
+    liste.forEach(r => {
+      let p = profils.profils.find(x => x.nom === r.nom);
+      if (!p) { p = { id: nouvelId(), nom: r.nom, etat: r.etat }; profils.profils.push(p); n.ajoutes++; }
+      else if (JSON.stringify(p.etat) === JSON.stringify(r.etat)) n.identiques++;
+      else { p.etat = r.etat; n.remplaces++; n.courant = n.courant || p.id === profils.courant; }
+      n.dernier = p;
+    });
+    garderProfils();
+    return n;
+  }
+  function bilanReception(n, liste) {
+    if (liste.length === 1) {
+      return 'Profil « ' + liste[0].nom + ' » reçu de l\'appareil' + (n.ajoutes ? ', ajouté au bloc Profils.'
+        : n.remplaces ? ', à la place de celui de la page.' : ', identique à celui de la page.');
+    }
+    return nombreProfils(liste.length) + ' reçus de l\'appareil : ' + [
+      n.ajoutes ? n.ajoutes + (n.ajoutes > 1 ? ' ajoutés' : ' ajouté') : '',
+      n.remplaces ? n.remplaces + (n.remplaces > 1 ? ' remplacés' : ' remplacé') : '',
+      n.identiques ? n.identiques + (n.identiques > 1 ? ' identiques à ceux de la page' : ' identique à celui de la page') : ''
+    ].filter(Boolean).join(', ') + '.';
+  }
+  function demandeRemplacement(changes) {
+    return changes.length > 1
+      ? 'La page a déjà ' + nombreProfils(changes.length) + ' de même nom, différents : '
+        + changes.map(r => '« ' + r.nom + ' »').join(', ') + ' ; appuyer de nouveau pour les remplacer par ceux de l\'appareil.'
+      : 'La page a déjà un profil « ' + changes[0].nom + ' », différent : appuyer de nouveau pour le remplacer par celui de l\'appareil.';
+  }
+  // « Recevoir « nom » » : profil choisi dans « Dans l'appareil », affiché ensuite.
+  async function recevoirProfil() {
     if ($('ap-rang').value === '') return;
     const rang = Number($('ap-rang').value);
     try {
-      const rec = await demander('GET', 'profils/' + rang);
-      const etat = rec && rec.etat;
-      if (!etat || typeof etat !== 'object' || typeof etat['p-poids'] !== 'string') {
-        throw new Error('profil sans les champs de la page, envoyé autrement que par elle');
-      }
-      let nom = nomNettoye(rec.nom);
-      if (!nom || octets(nom) > NOM_OCTETS_MAX) nom = nomLibre('Emplacement ' + (rang + 1));
-      const recu = etatProfil(etat);
-      let p = profils.profils.find(x => x.nom === nom);
-      const remplace = !!p && JSON.stringify(p.etat) !== JSON.stringify(recu);
-      if (remplace && !confirme($('ap-reprendre'), rang + '|' + nom, 'Confirmer le remplacement')) {
-        sortie('ap-sortie-profil', 'La page a déjà un profil « ' + nom + ' », différent : appuyer de nouveau pour le remplacer '
-          + 'par celui de l\'appareil.', false);
+      const r = profilRecu(await demander('GET', 'profils/' + rang), rang);
+      if (differe(r) && !confirme($('ap-recevoir'), rang + '|' + r.nom, 'Confirmer le remplacement')) {
+        sortie('ap-sortie-profil', demandeRemplacement([r]), false);
         return;
       }
-      const texte = !p ? ', ajouté au bloc Profils.' : (remplace ? ', à la place du sien.' : ', identique au sien.');
-      if (p) p.etat = recu; else { p = { id: nouvelId(), nom: nom, etat: recu }; profils.profils.push(p); }
-      choisirProfil(p.id);
-      sortie('ap-sortie-profil', 'Profil « ' + nom + ' » repris dans la page' + texte, false);
-    } catch (e) { sortie('ap-sortie-profil', 'Reprise impossible : ' + message(e), true); }
+      const n = prendreRecus([r]);
+      choisirProfil(n.dernier.id);
+      sortie('ap-sortie-profil', bilanReception(n, [r]), false);
+    } catch (e) { sortie('ap-sortie-profil', 'Réception impossible : ' + message(e), true); }
+  }
+  // « Recevoir tous les profils » : lus un à un, arrêt à la première coupure de liaison. Si certains diffèrent de ceux de
+  // la page, un second appui dans les 5 s les prend tels que lus, sans relire l'appareil. Le profil affiché le reste.
+  let lusAppareil = null;   // { lus, refus } en attente de ce second appui
+  async function recevoirTous() {
+    const b = $('ap-recevoir-tous');
+    if (lusAppareil && confirmations.has(b) && confirme(b, 'tous', '')) {
+      const l = lusAppareil;
+      lusAppareil = null;
+      terminerReception(l.lus, l.refus);
+      return;
+    }
+    lusAppareil = null;
+    if (!appareil || !appareil.profils.length) return;
+    const liste = appareil.profils.slice().sort((x, y) => x.rang - y.rang), lus = [], refus = [];
+    b.disabled = true;
+    for (let i = 0; i < liste.length; i++) {
+      const x = liste[i];
+      sortie('ap-sortie-profil', 'Lecture ' + (i + 1) + ' sur ' + liste.length + ' : « ' + x.nom + ' »…', false);
+      try {
+        lus.push(profilRecu(await demander('GET', 'profils/' + x.rang), x.rang));
+      } catch (e) {
+        refus.push('« ' + x.nom + ' » : ' + texteErreur(e));
+        if (e.reseau) { liste.slice(i + 1).forEach(y => refus.push('« ' + y.nom + ' » : non lu')); break; }
+      }
+    }
+    b.disabled = false;
+    const changes = lus.filter(differe);
+    if (changes.length) {
+      lusAppareil = { lus: lus, refus: refus };
+      confirme(b, 'tous', 'Confirmer le remplacement');
+      sortie('ap-sortie-profil', demandeRemplacement(changes), false);
+      return;
+    }
+    terminerReception(lus, refus);
+  }
+  function terminerReception(lus, refus) {
+    let texte = 'Aucun profil reçu.';
+    if (lus.length) {
+      const n = prendreRecus(lus);
+      if (n.courant) choisirProfil(profils.courant); else profilsChanges();
+      texte = bilanReception(n, lus);
+    }
+    sortie('ap-sortie-profil', texte + (refus.length ? ' Non reçus : ' + phrase(refus.join(' ; ')) : ''), refus.length > 0);
   }
   async function effacerProfil() {
     if ($('ap-rang').value === '') return;
@@ -4273,10 +4362,11 @@
   }
   // ----- page servie par l'appareil -----
   // Application 0.11 et suivantes (firmware.md, « Interfaces fixées par ce domaine », 2026-11-18) : PUT /api/v0/page,
-  // page gzip ou HTML de 2 Mo moins 4 Ko au plus, gardée et servie à la place de celle du programme ; DELETE
-  // /api/v0/page ; GET /?page=programme ; « page » de /api/v0/appareil : { origine: "envoyee" | "programme", octets,
-  // gzip }. Sans ce champ, appareil d'avant 0.11 : pas d'envoi. La page choisie est contrôlée (page assemblée du
-  // calculateur, pas calculateur.html, qui a besoin de solveur.js), puis compressée par gzip si le navigateur le sait.
+  // page gzip ou HTML de 2 Mo moins 4 Ko au plus, gardée et servie à la place de celle du programme ; GET
+  // /?page=programme ; « page » de /api/v0/appareil : { origine: "envoyee" | "programme", octets, gzip }. Sans ce champ,
+  // appareil d'avant 0.11 : pas d'envoi. La page choisie est contrôlée (page assemblée du calculateur, pas
+  // calculateur.html, qui a besoin de solveur.js), compressée par gzip si le navigateur le sait, puis chargée à la place
+  // de celle-ci. DELETE /api/v0/page n'est plus proposé (1.5.1) : envoyer la page voulue suffit.
   const PAGE_OCTETS_MAX = 0x200000 - 0x1000;
   const PAGE_PROGRAMME_AFFICHEE = /(^|&)page=programme(&|$)/.test(location.search.slice(1));
   const BALISE_SOURCE = '<script src="solveur.js"></scr' + 'ipt>';               // page source, sans solveur intégré
@@ -4296,7 +4386,6 @@
       }
     }
     $('ap-maj-etat').textContent = t;
-    $('ap-page-programme').hidden = !(p && p.origine === 'envoyee');
   }
   function erreurPage(html, nom) {
     if (!/^﻿?\s*</.test(html)) return '« ' + nom + ' » n\'est pas une page HTML.';
@@ -4355,28 +4444,18 @@
     try {
       await envoyerAvecSuivi('PUT', 'page', corps, 'ap-sortie-maj');
       pageChangee = true;
-      await actualiserAppareil(Number($('ap-rang').value));
       sortie('ap-sortie-maj', 'Page ' + version + ' gardée par l\'appareil (' + fmt(Math.round(corps.length / 1000), 0) + ' ko'
-        + (compresse ? ', compressée' : '') + '), servie à la place de celle du programme. « Ouvrir la nouvelle page » pour l\'utiliser.', false);
-      $('ap-page-ouvrir').hidden = false;
+        + (compresse ? ', compressée' : '') + ') ; chargement…', false);
+      await pause(1000);
+      location.assign('/');   // page servie par l'appareil : la nouvelle, même depuis /?page=programme
     } catch (e) { sortie('ap-sortie-maj', 'Envoi refusé : ' + message(e), true); majBoutonsAppareil(); }
   }
-  async function revenirPageProgramme() {
-    if (!confirme($('ap-page-programme'), 'page', 'Confirmer le retour')) return;
-    try {
-      await demander('DELETE', 'page');
-      pageChangee = true;
-      await actualiserAppareil(Number($('ap-rang').value));
-      sortie('ap-sortie-maj', 'Page envoyée effacée : l\'appareil sert de nouveau celle de son programme.', false);
-      $('ap-page-ouvrir').hidden = false;
-    } catch (e) { sortie('ap-sortie-maj', 'Retour refusé : ' + message(e), true); }
-  }
-  $('ap-page-programme').addEventListener('click', revenirPageProgramme);
 
   $('ap-actualiser').addEventListener('click', () => actualiserAppareil());
   $('ap-envoyer').addEventListener('click', envoyerProfil);
   $('ap-envoyer-tous').addEventListener('click', envoyerTous);
-  $('ap-reprendre').addEventListener('click', reprendreProfil);
+  $('ap-recevoir').addEventListener('click', recevoirProfil);
+  $('ap-recevoir-tous').addEventListener('click', recevoirTous);
   $('ap-effacer').addEventListener('click', effacerProfil);
   $('ap-lieu').addEventListener('click', envoyerLieu);
   $('ap-maj').addEventListener('click', mettreAJour);
