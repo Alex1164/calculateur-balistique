@@ -636,7 +636,7 @@
   </p>
 </noscript>
   <header class="entete">
-    <p class="surtitre">WMLRF · application balistique · <span id="version">version 1.4.0</span></p>
+    <p class="surtitre">WMLRF · application balistique · <span id="version">version 1.4.1</span></p>
     <h1>Balistique WMLRF</h1>
     <p class="chapeau">Correction d'élévation et de dérive, en mrad, pour la distance oblique lue au télémètre. Pris en compte : V0 selon la température (table ou pente), atmosphère, angle de site, dévers, vent 1, vent 2 et vent à distance, saut aérodynamique, Coriolis, dérive gyroscopique, traînée G7 ou importée, calibrations V0, CDF et DSF, décalage du zéro (Zero Height, Zero Offset), Sight Scale Factor, cible mobile, probabilité de toucher.</p>
   </header>
@@ -1397,6 +1397,7 @@
       <div>
         <h3>Versions</h3>
         <ul id="versions">
+          <li data-version="1.4.1"><b>1.4.1</b> · 8 décembre 2026 : profils reçus de l'autre page : bandeau seulement pour un profil nouveau ou changé ; un profil déjà ajouté ou ignoré n'est plus redemandé tant qu'il n'a pas changé dans l'autre page.</li>
           <li data-version="1.4.0"><b>1.4.0</b> · 18 novembre 2026 : bloc « Appareil WMLRF » simplifié : hors de l'appareil, un seul bouton, « Ouvrir la page de l'appareil », qui emporte les profils, ajoutés et envoyés à l'appareil en un appui à l'arrivée ; profils envoyés par leur nom, sans choix d'emplacement ; une seule « Mise à jour », pour le programme comme pour la page.</li>
           <li data-version="1.3.0"><b>1.3.0</b> · 18 novembre 2026 : bloc « Appareil WMLRF » : page de l'appareil servie (origine, taille), envoi d'une nouvelle page sans nouvelle version de son programme, retour à la page du programme.</li>
           <li data-version="1.2.0"><b>1.2.0</b> · 18 novembre 2026 : bloc « Profils » : plusieurs profils dans la page, choisis, renommés, copiés ou supprimés, chaque modification gardée aussitôt ; nom du profil en tête de la solution ; « Envoyer tous les profils » à l'appareil ; depuis la page publiée, « Transférer les profils » vers la page de l'appareil.</li>
@@ -1528,7 +1529,7 @@
   // modification publiée ; nouvelle fonction : mineur ; correction ou texte : correctif ; profil enregistré ou données
   // échangées avec l'appareil devenus incompatibles : majeur. Ajouter la ligne correspondante à la liste des versions
   // de calculateur.html (avis de mise à jour).
-  const VERSION = '1.4.0';
+  const VERSION = '1.4.1';
 
   // ---------------------------------------------------------------------------
   // Constantes et sources
@@ -3924,6 +3925,23 @@
     $('recus-fermer').textContent = choix ? 'Ignorer' : 'OK';
     $('recus').hidden = false;
   }
+  // Profils reçus déjà traités (ajoutés ou ignorés), retenus par leur empreinte (FNV-1a 32 bits du nom et des champs),
+  // les 200 derniers : la page ne les redemande pas tant qu'ils n'ont pas changé dans l'autre page.
+  const CLE_RECUS_TRAITES = 'wmlrf-balistique-recus-traites';
+  const RECUS_TRAITES_MAX = 200;
+  function empreinte(r) {
+    const t = JSON.stringify([r.nom, r.etat]);
+    let h = 0x811c9dc5;
+    for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
+    return h.toString(16);
+  }
+  function recusTraites() {
+    try { const l = JSON.parse(localStorage.getItem(CLE_RECUS_TRAITES)); return Array.isArray(l) ? l : []; } catch (e) { return []; }
+  }
+  function retenirRecus(liste) {
+    const e = liste.map(empreinte), l = recusTraites().filter(x => e.indexOf(x) < 0).concat(e);
+    try { localStorage.setItem(CLE_RECUS_TRAITES, JSON.stringify(l.slice(-RECUS_TRAITES_MAX))); } catch (x) { /* stockage indisponible */ }
+  }
   async function recevoirProfils() {
     const h = location.hash;
     if (h.indexOf('#profils=') !== 0) return;
@@ -3938,7 +3956,13 @@
       afficherRecus(phrase('Profils reçus illisibles : ' + texteErreur(e)), false);
       return;
     }
-    const noms = nombreProfils(recus.length) + ' de l\'autre page : ' + recus.map(r => '« ' + r.nom + ' »').join(', ') + '.';
+    // Rien à demander pour un profil déjà dans cette page à l'identique, ni pour un profil reçu déjà ajouté ou ignoré.
+    const traites = recusTraites();
+    recus = recus.filter(r => traites.indexOf(empreinte(r)) < 0
+      && !profils.profils.some(p => p.nom === r.nom && JSON.stringify(p.etat) === JSON.stringify(r.etat)));
+    if (!recus.length) { recus = null; return; }
+    const noms = nombreProfils(recus.length) + ' de l\'autre page, ' + (recus.length > 1 ? 'nouveaux ou changés' : 'nouveau ou changé')
+      + ' : ' + recus.map(r => '« ' + r.nom + ' »').join(', ') + '.';
     if (SERVIE_PAR_APPAREIL) {
       afficherRecus(noms + (recus.length > 1 ? ' Ajoutés à cette page et envoyés à l\'appareil, ils y remplacent ceux de même nom.'
         : ' Ajouté à cette page et envoyé à l\'appareil, il y remplace celui de même nom.'), true);
@@ -3957,6 +3981,7 @@
       if (p) { p.etat = r.etat; remplaces++; courantRemplace = courantRemplace || p.id === profils.courant; }
       else { profils.profils.push({ id: nouvelId(), nom: r.nom, etat: r.etat }); ajoutes++; }
     });
+    retenirRecus(recus);
     recus = null;
     garderProfils();
     if (courantRemplace) choisirProfil(profils.courant); else profilsChanges();
@@ -3973,8 +3998,13 @@
     const r = await envoyerProfils(parNom(profils.profils.filter(p => noms.indexOf(p.nom) >= 0)));
     afficherRecus(dansPage + ' ' + r, false);
   }
+  function fermerRecus() { // « Ignorer » : profils reçus retenus, plus redemandés ; « OK » : bandeau fermé
+    if (recus) retenirRecus(recus);
+    recus = null;
+    $('recus').hidden = true;
+  }
   $('recus-ajouter').addEventListener('click', ajouterRecus);
-  $('recus-fermer').addEventListener('click', () => { recus = null; $('recus').hidden = true; });
+  $('recus-fermer').addEventListener('click', fermerRecus);
   window.addEventListener('hashchange', recevoirProfils);
   // Hors de l'appareil, « Ouvrir la page de l'appareil » emporte les profils de cette page.
   $('ap-page').addEventListener('click', async ev => {
