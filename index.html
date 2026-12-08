@@ -552,6 +552,26 @@
   .carte-reglages { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin-bottom: 10px; font-size: 13px; }
   .carte-reglages .saisie-unite { width: 104px; }
   .carte-reglages .saisie-unite input { padding: 6px 8px; font-size: 14px; }
+  /* Colonnes de la table : cases à cocher en pastilles, comme les choix segmentés */
+  .choix-colonnes { margin-bottom: 10px; font-size: 13px; }
+  .choix-colonnes summary { cursor: pointer; width: max-content; font-weight: 600; color: var(--sourdine); }
+  .choix-colonnes summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .colonnes { position: relative; display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 6px; }
+  .colonnes input { position: absolute; opacity: 0; pointer-events: none; }
+  .colonnes label {
+    padding: 4px 10px;
+    border: 1px solid var(--trait-fort);
+    border-radius: 7px;
+    background: var(--panneau-2);
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--sourdine);
+    white-space: nowrap;
+    cursor: pointer;
+    user-select: none;
+  }
+  .colonnes input:checked + label { background: var(--accent); border-color: var(--accent); color: var(--accent-encre); }
+  .colonnes input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: 2px; }
 
   /* Table de tir */
   .trajectoire {
@@ -636,7 +656,7 @@
   </p>
 </noscript>
   <header class="entete">
-    <p class="surtitre">WMLRF · application balistique · <span id="version">version 1.5.1</span></p>
+    <p class="surtitre">WMLRF · application balistique · <span id="version">version 1.6.0</span></p>
     <h1>Balistique WMLRF</h1>
     <p class="chapeau">Correction d'élévation et de dérive, en mrad, pour la distance oblique lue au télémètre. Pris en compte : V0 selon la température (table ou pente), atmosphère, angle de site, dévers, vent 1, vent 2 et vent à distance, saut aérodynamique, Coriolis, dérive gyroscopique, traînée G7 ou importée, calibrations V0, CDF et DSF, décalage du zéro (Zero Height, Zero Offset), Sight Scale Factor, cible mobile, probabilité de toucher.</p>
   </header>
@@ -1381,6 +1401,12 @@
       <button type="button" id="b-export">Exporter la range card (CSV)</button>
       <span class="sortie-calcul" id="rc-sortie" role="status"></span>
     </div>
+    <details class="choix-colonnes">
+      <summary>Colonnes</summary>
+      <div class="colonnes" id="rc-colonnes" role="group" aria-label="Colonnes de la table et de son export"></div>
+      <span class="aide">Pour la table et son export. Distance toujours ; vent 2, avance, dévers et touché quand ils sont calculés.</span>
+      <input type="hidden" id="rc-masquees">
+    </details>
     <div class="defile">
       <table>
         <thead id="table-tete"></thead>
@@ -1396,6 +1422,7 @@
       <div>
         <h3>Versions</h3>
         <ul id="versions">
+          <li data-version="1.6.0"><b>1.6.0</b> · 8 décembre 2026 : table de tir : « Colonnes », choix des colonnes de la table et de son export (Distance toujours) ; Énergie proposée aussi dans la table ; choix gardé par le navigateur.</li>
           <li data-version="1.5.1"><b>1.5.1</b> · 8 décembre 2026 : bloc « Appareil WMLRF », mise à jour : la page envoyée à l'appareil se charge aussitôt, sans « Ouvrir la nouvelle page » ; « Revenir à la page du programme » retiré (page du programme toujours à http://192.168.4.1/?page=programme).</li>
           <li data-version="1.5.0"><b>1.5.0</b> · 8 décembre 2026 : bloc « Appareil WMLRF », profils : « Recevoir « nom » », le profil choisi dans la liste « Dans l'appareil » (à la place de « Reprendre dans la page »), et « Recevoir tous les profils » ; un profil reçu remplace celui de même nom de la page, après confirmation s'il est différent.</li>
           <li data-version="1.4.1"><b>1.4.1</b> · 8 décembre 2026 : profils reçus de l'autre page : bandeau seulement pour un profil nouveau ou changé ; un profil déjà ajouté ou ignoré n'est plus redemandé tant qu'il n'a pas changé dans l'autre page.</li>
@@ -1530,7 +1557,7 @@
   // modification publiée ; nouvelle fonction : mineur ; correction ou texte : correctif ; profil enregistré ou données
   // échangées avec l'appareil devenus incompatibles : majeur. Ajouter la ligne correspondante à la liste des versions
   // de calculateur.html (avis de mise à jour).
-  const VERSION = '1.5.1';
+  const VERSION = '1.6.0';
 
   // ---------------------------------------------------------------------------
   // Constantes et sources
@@ -2660,6 +2687,7 @@
     // Distance : précision de télémètre par tranches (1σ : 2 m jusqu'à 1 000 m, 3 m jusqu'à 2 000 m, 5 m au-delà).
     'w-dist-j1': '1000', 'w-dist-s1': '2', 'w-dist-j2': '2000', 'w-dist-s2': '3', 'w-dist-s3': '5',
     'rc-debut': '100', 'rc-fin': '2000', 'rc-pas': '100',
+    'rc-masquees': 'energie',   // colonnes de la table masquées (clés de COLONNES, séparées par des virgules)
     unite: 'mm', sens: 'droite', modev0: 'table', senscible: 'droite', tolsd: '0.1',
     zeroactif: 'oui', ktype: 'v0', kmode: 'chute', sensdevers: 'droite', trainee: 'g7',
     formecible: 'rectangle', unitefusil: 'mrad'
@@ -2720,6 +2748,7 @@
     majTypeCalibration();
     majTrainee();
     majFormeCible();
+    majCasesColonnes();
   }
   function sauver() {
     try { localStorage.setItem(CLE, JSON.stringify(lireEtat())); } catch (e) { /* stockage indisponible */ }
@@ -2998,37 +3027,87 @@
     $('b-tof').textContent = fmt(s.tempsVolS, 2) + ' s';
   }
 
-  function afficherTable(lignes, distanceCible, avecVent2, avecCible, avecDevers, pDe) {
-    const colonnes = ['Distance', 'Élévation', 'Dérive'];
-    if (avecVent2) colonnes.push('Élév. vent 2', 'Dérive vent 2');
-    if (avecCible) colonnes.push('Avance');
-    if (avecDevers) colonnes.push('Élév. dévers', 'Dérive dévers');
-    colonnes.push('Temps de vol', 'Vitesse', 'Mach');
-    if (pDe) colonnes.push('Touché');
+  // ----- colonnes de la table de tir et de son export (CSV) -----
+  // Distance toujours ; les autres au choix (« Colonnes »), gardé avec l'état de la page dans le champ caché rc-masquees :
+  // clés des colonnes masquées, séparées par des virgules (au premier passage « energie », la table d'avant 1.6.0).
+  // Vent 2, avance, dévers et touché : seulement quand ils sont calculés (si). Écran : textes de la table ; fichier :
+  // virgule décimale, élévation U/D, côté R/L.
+  const nCsv = (v, dec) => (v === null || v === undefined || !isFinite(v)) ? '' : v.toFixed(dec).replace('.', ',');
+  const hautCsv = v => (Math.abs(v) < 0.005 ? '0,00' : nCsv(Math.abs(v), 2) + (v > 0 ? ' U' : ' D'));
+  const coteCsv = v => (Math.abs(v) < 0.005 ? '0,00' : nCsv(Math.abs(v), 2) + (v > 0 ? ' R' : ' L'));
+  const energieJ = (l, c) => 0.5 * c.d.profil.masseGrains * 6.479891e-5 * l.vitesseCibleMS * l.vitesseCibleMS;
+  const COLONNES = [
+    { cle: 'elevation', titre: 'Élévation', csv: 'Élévation (mrad)',
+      ecran: l => fmtSigne(l.elevationMrad, 2), fichier: l => hautCsv(l.elevationMrad) },
+    { cle: 'derive', titre: 'Dérive', csv: 'Dérive (mrad)',
+      ecran: l => lateral(l.deriveMrad, 2), fichier: l => coteCsv(l.deriveMrad) },
+    { cle: 'vent2-elevation', titre: 'Élév. vent 2', csv: 'Élévation vent 2 (mrad)', si: c => !!c.s.vent2,
+      ecran: l => fmtSigne(l.vent2.elevationMrad, 2), fichier: l => hautCsv(l.vent2.elevationMrad) },
+    { cle: 'vent2-derive', titre: 'Dérive vent 2', csv: 'Dérive vent 2 (mrad)', si: c => !!c.s.vent2,
+      ecran: l => lateral(l.vent2.deriveMrad, 2), fichier: l => coteCsv(l.vent2.deriveMrad) },
+    { cle: 'avance', titre: 'Avance', csv: 'Avance (mrad)', si: c => c.s.avanceMrad !== null,
+      ecran: l => lateral(l.avanceMrad, 2), fichier: l => coteCsv(l.avanceMrad) },
+    { cle: 'devers-elevation', titre: 'Élév. dévers', csv: 'Élévation dévers (mrad)', si: c => !!c.s.devers,
+      ecran: l => fmtSigne(l.devers.elevationMrad, 2), fichier: l => hautCsv(l.devers.elevationMrad) },
+    { cle: 'devers-derive', titre: 'Dérive dévers', csv: 'Dérive dévers (mrad)', si: c => !!c.s.devers,
+      ecran: l => lateral(l.devers.deriveMrad, 2), fichier: l => coteCsv(l.devers.deriveMrad) },
+    { cle: 'temps', titre: 'Temps de vol', csv: 'Temps de vol (s)',
+      ecran: l => fmt(l.tempsVolS, 3) + ' s', fichier: l => nCsv(l.tempsVolS, 3) },
+    { cle: 'vitesse', titre: 'Vitesse', csv: 'Vitesse (m/s)',
+      ecran: l => fmt(l.vitesseCibleMS, 0) + ' m/s', fichier: l => nCsv(l.vitesseCibleMS, 1) },
+    { cle: 'mach', titre: 'Mach', csv: 'Mach',
+      ecran: l => fmt(l.machCible, 2), fichier: l => nCsv(l.machCible, 2) },
+    { cle: 'energie', titre: 'Énergie', csv: 'Énergie (J)',
+      ecran: (l, c) => fmt(energieJ(l, c), 0) + ' J', fichier: (l, c) => nCsv(energieJ(l, c), 0) },
+    { cle: 'touche', titre: 'Touché', csv: 'Touché (%)', si: c => !!c.wez,
+      ecran: (l, c) => { const p = c.wez.pDe(l.distanceM); return p === null ? '—' : fmt(100 * p, 0) + ' %'; },
+      fichier: (l, c) => { const p = c.wez.pDe(l.distanceM); return p === null ? '' : nCsv(100 * p, 0); } }
+  ];
+  function colonnesAffichees(c) {
+    const masquees = $('rc-masquees').value.split(',');
+    return COLONNES.filter(k => masquees.indexOf(k.cle) < 0 && (!k.si || k.si(c)));
+  }
+  function majCasesColonnes() { // cases d'après rc-masquees ; créées au premier appel
+    const boite = $('rc-colonnes'), masquees = $('rc-masquees').value.split(',');
+    if (!boite.children.length) {
+      COLONNES.forEach(k => {
+        const ca = document.createElement('input'), lb = document.createElement('label');
+        ca.type = 'checkbox';
+        ca.id = 'rc-col-' + k.cle;
+        ca.value = k.cle;
+        lb.htmlFor = ca.id;
+        lb.textContent = k.titre;
+        boite.append(ca, lb);
+      });
+    }
+    boite.querySelectorAll('input').forEach(ca => { ca.checked = masquees.indexOf(ca.value) < 0; });
+  }
+  $('rc-colonnes').addEventListener('change', () => {
+    $('rc-masquees').value = Array.from($('rc-colonnes').querySelectorAll('input:not(:checked)'), ca => ca.value).join(',');
+    afficherTableCourante();
+    sauver();
+  });
+
+  function afficherTable(c) {
+    const cols = colonnesAffichees(c), distanceCible = c.d.tir.distanceM;
     const tete = $('table-tete');
     tete.innerHTML = '';
     const trt = document.createElement('tr');
-    colonnes.forEach(c => { const th = document.createElement('th'); th.scope = 'col'; th.textContent = c; trt.appendChild(th); });
+    ['Distance'].concat(cols.map(k => k.titre)).forEach(t => {
+      const th = document.createElement('th');
+      th.scope = 'col';
+      th.textContent = t;
+      trt.appendChild(th);
+    });
     tete.appendChild(trt);
     const corps = $('table-corps');
     corps.innerHTML = '';
-    lignes.forEach(l => {
+    c.lignes.forEach(l => {
       const tr = document.createElement('tr');
       if (Math.abs(l.distanceM - distanceCible) < 1e-9) tr.className = 'cible';
-      let cellules;
-      if (l.erreur) {
-        cellules = colonnes.map((c, i) => i === 0 ? fmt(l.distanceM, 0) + ' m' : '—');
-      } else {
-        cellules = [fmt(l.distanceM, 0) + ' m', fmtSigne(l.elevationMrad, 2), lateral(l.deriveMrad, 2)];
-        if (avecVent2) cellules.push(fmtSigne(l.vent2.elevationMrad, 2), lateral(l.vent2.deriveMrad, 2));
-        if (avecCible) cellules.push(lateral(l.avanceMrad, 2));
-        if (avecDevers) cellules.push(fmtSigne(l.devers.elevationMrad, 2), lateral(l.devers.deriveMrad, 2));
-        cellules.push(fmt(l.tempsVolS, 3) + ' s', fmt(l.vitesseCibleMS, 0) + ' m/s', fmt(l.machCible, 2));
-        if (pDe) { const p = pDe(l.distanceM); cellules.push(p === null ? '—' : fmt(100 * p, 0) + ' %'); }
-      }
-      cellules.forEach((c, i) => {
+      [fmt(l.distanceM, 0) + ' m'].concat(cols.map(k => l.erreur ? '—' : k.ecran(l, c))).forEach((t, i) => {
         const td = document.createElement('td');
-        td.textContent = c;
+        td.textContent = t;
         if (l.erreur && i > 0) td.className = 'vide';
         tr.appendChild(td);
       });
@@ -3120,7 +3199,7 @@
   function afficherTableCourante() {
     const c = derniere;
     if (!c) { $('table-corps').innerHTML = ''; return; }
-    afficherTable(c.lignes, c.d.tir.distanceM, !!c.s.vent2, c.s.avanceMrad !== null, !!c.s.devers, c.wez ? c.wez.pDe : null);
+    afficherTable(c);
   }
 
   // ----- WEZ -----
@@ -3364,9 +3443,7 @@
     const c = derniere;
     if (!c || !c.lignes.length) { sortie('rc-sortie', 'Rien à exporter : la solution est en erreur.', true); return; }
     const p = c.d.profil, t = c.d.tir, s = c.s;
-    const n = (v, dec) => (v === null || v === undefined || !isFinite(v)) ? '' : v.toFixed(dec).replace('.', ',');
-    const haut = v => (Math.abs(v) < 0.005 ? '0,00' : n(Math.abs(v), 2) + (v > 0 ? ' U' : ' D'));
-    const cote = v => (Math.abs(v) < 0.005 ? '0,00' : n(Math.abs(v), 2) + (v > 0 ? ' R' : ' L'));
+    const n = nCsv;
     const L = [];
     const maintenant = new Date();
     L.push(['Range card', 'Balistique WMLRF v' + S().VERSION, maintenant.toLocaleString('fr-FR')]);
@@ -3395,23 +3472,11 @@
         'Inclinaison écart-type (°)', $('w-site').value, 'Latitude écart-type (°)', $('w-latitude').value, 'Azimut écart-type (°)', $('w-azimut').value]);
     }
     L.push([]);
-    const tete = ['Distance (m)', 'Élévation (mrad)', 'Dérive (mrad)'];
-    if (s.vent2) tete.push('Élévation vent 2 (mrad)', 'Dérive vent 2 (mrad)');
-    if (s.avanceMrad !== null) tete.push('Avance (mrad)');
-    if (s.devers) tete.push('Élévation dévers (mrad)', 'Dérive dévers (mrad)');
-    tete.push('Temps de vol (s)', 'Vitesse (m/s)', 'Mach', 'Énergie (J)');
-    if (c.wez) tete.push('Touché (%)');
-    L.push(tete);
-    const masse = p.masseGrains * 6.479891e-5;
+    const cols = colonnesAffichees(c);   // celles de la table affichée
+    L.push(['Distance (m)'].concat(cols.map(k => k.csv)));
     c.lignes.forEach(l => {
       if (l.erreur) { L.push([n(l.distanceM, 0), 'hors de portée']); return; }
-      const r = [n(l.distanceM, 0), haut(l.elevationMrad), cote(l.deriveMrad)];
-      if (s.vent2) r.push(haut(l.vent2.elevationMrad), cote(l.vent2.deriveMrad));
-      if (s.avanceMrad !== null) r.push(cote(l.avanceMrad));
-      if (s.devers) r.push(haut(l.devers.elevationMrad), cote(l.devers.deriveMrad));
-      r.push(n(l.tempsVolS, 3), n(l.vitesseCibleMS, 1), n(l.machCible, 2), n(0.5 * masse * l.vitesseCibleMS * l.vitesseCibleMS, 0));
-      if (c.wez) { const q = c.wez.pDe(l.distanceM); r.push(q === null ? '' : n(100 * q, 0)); }
-      L.push(r);
+      L.push([n(l.distanceM, 0)].concat(cols.map(k => k.fichier(l, c))));
     });
     const texte = L.map(r => r.map(x => { const v = String(x); return /[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(';')).join('\r\n');
     const blob = new Blob(['﻿' + texte + '\r\n'], { type: 'text/csv;charset=utf-8' });
@@ -3698,7 +3763,7 @@
     if (p) p.etat = etat; else { p = { id: nouvelId(), nom: NOM_EXEMPLE, etat: etat }; profils.profils.push(p); }
     profils.courant = p.id;
     garderProfils();
-    ecrireEtat(EXEMPLE);
+    ecrireEtat(Object.assign({}, EXEMPLE, { 'rc-masquees': $('rc-masquees').value }));   // colonnes choisies gardées
     afficherProfils();
     calculer();
   });
