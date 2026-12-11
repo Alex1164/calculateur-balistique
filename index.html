@@ -656,7 +656,7 @@
   </p>
 </noscript>
   <header class="entete">
-    <p class="surtitre">WMLRF · application balistique · <span id="version">version 1.6.0</span></p>
+    <p class="surtitre">WMLRF · application balistique · <span id="version">version 1.6.1</span></p>
     <h1>Balistique WMLRF</h1>
     <p class="chapeau">Correction d'élévation et de dérive, en mrad, pour la distance oblique lue au télémètre. Pris en compte : V0 selon la température (table ou pente), atmosphère, angle de site, dévers, vent 1, vent 2 et vent à distance, saut aérodynamique, Coriolis, dérive gyroscopique, traînée G7 ou importée, calibrations V0, CDF et DSF, décalage du zéro (Zero Height, Zero Offset), Sight Scale Factor, cible mobile, probabilité de toucher.</p>
   </header>
@@ -1422,6 +1422,7 @@
       <div>
         <h3>Versions</h3>
         <ul id="versions">
+          <li data-version="1.6.1"><b>1.6.1</b> · 11 décembre 2026 : export de la range card : réglages et conditions en tête du fichier rangés sur la largeur de la table, sans colonnes vides à côté d'elle.</li>
           <li data-version="1.6.0"><b>1.6.0</b> · 8 décembre 2026 : table de tir : « Colonnes », choix des colonnes de la table et de son export (Distance toujours) ; Énergie proposée aussi dans la table ; choix gardé par le navigateur.</li>
           <li data-version="1.5.1"><b>1.5.1</b> · 8 décembre 2026 : bloc « Appareil WMLRF », mise à jour : la page envoyée à l'appareil se charge aussitôt, sans « Ouvrir la nouvelle page » ; « Revenir à la page du programme » retiré (page du programme toujours à http://192.168.4.1/?page=programme).</li>
           <li data-version="1.5.0"><b>1.5.0</b> · 8 décembre 2026 : bloc « Appareil WMLRF », profils : « Recevoir « nom » », le profil choisi dans la liste « Dans l'appareil » (à la place de « Reprendre dans la page »), et « Recevoir tous les profils » ; un profil reçu remplace celui de même nom de la page, après confirmation s'il est différent.</li>
@@ -1557,7 +1558,7 @@
   // modification publiée ; nouvelle fonction : mineur ; correction ou texte : correctif ; profil enregistré ou données
   // échangées avec l'appareil devenus incompatibles : majeur. Ajouter la ligne correspondante à la liste des versions
   // de calculateur.html (avis de mise à jour).
-  const VERSION = '1.6.0';
+  const VERSION = '1.6.1';
 
   // ---------------------------------------------------------------------------
   // Constantes et sources
@@ -3444,35 +3445,39 @@
     if (!c || !c.lignes.length) { sortie('rc-sortie', 'Rien à exporter : la solution est en erreur.', true); return; }
     const p = c.d.profil, t = c.d.tir, s = c.s;
     const n = nCsv;
-    const L = [];
+    const L = [], groupes = [];   // groupes : réglages et conditions, couples nom ; valeur
     const maintenant = new Date();
-    L.push(['Range card', 'Balistique WMLRF v' + S().VERSION, maintenant.toLocaleString('fr-FR')]);
+    groupes.push(['Range card', 'Balistique WMLRF v' + S().VERSION, 'Date', maintenant.toLocaleString('fr-FR')]);
     const o = tableImportee();
-    L.push(['V0 (m/s)', n(s.v0MS, 1), 'Poudre (°C)', n(s.tempPoudreC, 1), 'Poids (gr)', n(p.masseGrains, 1), 'Diamètre (mm)', n(p.diametreM * 1000, 2),
+    groupes.push(['V0 (m/s)', n(s.v0MS, 1), 'Poudre (°C)', n(s.tempPoudreC, 1), 'Poids (gr)', n(p.masseGrains, 1), 'Diamètre (mm)', n(p.diametreM * 1000, 2),
       'Longueur (mm)', n(p.longueurM * 1000, 2), 'Traînée', p.traineePerso ? 'table importée (' + (o ? o.source : '') + ')' : 'G7 ' + n(p.bcG7, 3),
       'CDF', n(s.cdf, 4)]);
-    L.push(['Pas', (p.pasSens === -1 ? 'gauche ' : 'droite ') + n(p.pasM * 1000, 1) + ' mm', 'Entraxe (mm)', n(p.hauteurViseurM * 1000, 1),
+    groupes.push(['Pas', (p.pasSens === -1 ? 'gauche ' : 'droite ') + n(p.pasM * 1000, 1) + ' mm', 'Entraxe (mm)', n(p.hauteurViseurM * 1000, 1),
       'Zéro (m)', n(p.distanceZeroM, 0), 'Conditions du zérotage', p.zero ? n(p.zero.tempC, 1) + ' °C ' + n(p.zero.pressionHPa, 0) + ' hPa '
         + n(p.zero.humiditePct, 0) + ' %' : 'conditions du tir']);
-    L.push(['Zero Height (cm)', n(100 * (p.zeroHauteurM || 0), 1), 'Zero Offset (cm)', n(100 * (p.zeroDecalageM || 0), 1),
+    groupes.push(['Zero Height (cm)', n(100 * (p.zeroHauteurM || 0), 1), 'Zero Offset (cm)', n(100 * (p.zeroDecalageM || 0), 1),
       'SSF Elevation', n(p.ssfElevation || 1, 3), 'SSF Windage', n(p.ssfDerive || 1, 3), 'Réglages', 'corrections ÷ SSF']);
-    L.push(['Température (°C)', n(t.tempC, 1), 'Pression (hPa)', n(t.pressionHPa, 1), 'Humidité (%)', n(t.humiditePct, 0),
+    groupes.push(['Température (°C)', n(t.tempC, 1), 'Pression (hPa)', n(t.pressionHPa, 1), 'Humidité (%)', n(t.humiditePct, 0),
       'Site (°)', n(t.siteDeg, 1), 'Azimut (°)', n(t.azimutDeg, 0), 'Latitude (°)', n(t.latitudeDeg, 1)]);
     const v = t.vent;
-    L.push(['Vent 1 (m/s)', v ? n(v.vitesse1MS, 1) : '0', 'Vent 2 (m/s)', v && v.vitesse2MS !== null ? n(v.vitesse2MS, 1) : '',
+    groupes.push(['Vent 1 (m/s)', v ? n(v.vitesse1MS, 1) : '0', 'Vent 2 (m/s)', v && v.vitesse2MS !== null ? n(v.vitesse2MS, 1) : '',
       'Direction (h)', v ? n(v.directionHeures, 1) : '', 'Vent à distance', t.ventZone ? 'dès ' + n(t.ventZone.distanceM, 0) + ' m, '
         + n(t.ventZone.vitesseMS, 1) + ' m/s de ' + n(t.ventZone.directionHeures, 1) + ' h' : '',
       'Dévers (°)', t.deversDeg ? n(t.deversDeg, 1) : '', 'Cible mobile (km/h)', t.cible ? n(t.cible.vitesseMS * 3.6, 1) : '']);
     if (c.wez) {
       const e = c.wez.entrees, ci = e.cible;
-      L.push(['WEZ, cible', ci.forme === 'cercle' ? 'ronde ' + n(ci.diametreM * 100, 0) + ' cm' : n(ci.largeurM * 100, 0) + ' × ' + n(ci.hauteurM * 100, 0) + ' cm',
+      groupes.push(['WEZ, cible', ci.forme === 'cercle' ? 'ronde ' + n(ci.diametreM * 100, 0) + ' cm' : n(ci.largeurM * 100, 0) + ' × ' + n(ci.hauteurM * 100, 0) + ' cm',
         'Précision du fusil', $('w-fusil').value + ' ' + $('w-fusil-unite').textContent, 'V0 écart-type (m/s)', $('w-v0').value,
         'Traînée écart-type (%)', $('w-trainee').value, 'Distance écart-type', texteTranches(e.incertitudes.distanceM), 'Vent écart-type (m/s)', $('w-vent').value,
         'Température écart-type (°C)', $('w-temp').value, 'Pression écart-type (hPa)', $('w-pression').value, 'Humidité écart-type (%)', $('w-humidite').value,
         'Inclinaison écart-type (°)', $('w-site').value, 'Latitude écart-type (°)', $('w-latitude').value, 'Azimut écart-type (°)', $('w-azimut').value]);
     }
-    L.push([]);
+    // Autant de couples par ligne que la table a de colonnes (deux cases par couple, un couple au moins) : la feuille
+    // n'est pas plus large que la table, sans colonnes vides à côté d'elle.
     const cols = colonnesAffichees(c);   // celles de la table affichée
+    const cases = 2 * Math.max(1, Math.floor((1 + cols.length) / 2));
+    groupes.forEach(g => { for (let i = 0; i < g.length; i += cases) L.push(g.slice(i, i + cases)); });
+    L.push([]);
     L.push(['Distance (m)'].concat(cols.map(k => k.csv)));
     c.lignes.forEach(l => {
       if (l.erreur) { L.push([n(l.distanceM, 0), 'hors de portée']); return; }
