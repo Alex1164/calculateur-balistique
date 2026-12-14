@@ -1,5 +1,5 @@
 /* Service worker du calculateur balistique, généré par assembler_site.py. Ne pas modifier à la main. */
-const VERSION = '9278b9b5e712';
+const VERSION = 'c25d0f978735';
 const CACHE = 'calculateur-' + VERSION;
 const FICHIERS = ['./', 'index.html', 'manifest.webmanifest', 'icone-180.png', 'icone-192.png', 'icone-512.png'];
 

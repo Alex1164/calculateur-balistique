@@ -656,7 +656,7 @@
   </p>
 </noscript>
   <header class="entete">
-    <p class="surtitre">WMLRF · application balistique · <span id="version">version 1.6.1</span></p>
+    <p class="surtitre">WMLRF · application balistique · <span id="version">version 1.7.0</span></p>
     <h1>Balistique WMLRF</h1>
     <p class="chapeau">Correction d'élévation et de dérive, en mrad, pour la distance oblique lue au télémètre. Pris en compte : V0 selon la température (table ou pente), atmosphère, angle de site, dévers, vent 1, vent 2 et vent à distance, saut aérodynamique, Coriolis, dérive gyroscopique, traînée G7 ou importée, calibrations V0, CDF et DSF, décalage du zéro (Zero Height, Zero Offset), Sight Scale Factor, cible mobile, probabilité de toucher.</p>
   </header>
@@ -1398,6 +1398,11 @@
       <div class="saisie-unite"><input id="rc-fin" inputmode="decimal"><span class="unite">m</span></div>
       <label for="rc-pas">pas</label>
       <div class="saisie-unite"><input id="rc-pas" inputmode="decimal"><span class="unite">m</span></div>
+      <span id="lib-rc-arrondi">Résultats</span>
+      <div class="segments" role="radiogroup" aria-labelledby="lib-rc-arrondi">
+        <input type="radio" id="rc-precis" name="rcarrondi" value="non"><label for="rc-precis">précis</label>
+        <input type="radio" id="rc-arrondis" name="rcarrondi" value="oui"><label for="rc-arrondis">arrondis</label>
+      </div>
       <button type="button" id="b-export">Exporter la range card (CSV)</button>
       <span class="sortie-calcul" id="rc-sortie" role="status"></span>
     </div>
@@ -1422,6 +1427,7 @@
       <div>
         <h3>Versions</h3>
         <ul id="versions">
+          <li data-version="1.7.0"><b>1.7.0</b> · 14 décembre 2026 : table de tir : « Résultats précis / arrondis » ; arrondis, les hausses, dérives et temps de vol sont donnés au dixième (0,76 → 0,8), dans la table et son export.</li>
           <li data-version="1.6.1"><b>1.6.1</b> · 11 décembre 2026 : export de la range card : réglages et conditions en tête du fichier rangés sur la largeur de la table, sans colonnes vides à côté d'elle.</li>
           <li data-version="1.6.0"><b>1.6.0</b> · 8 décembre 2026 : table de tir : « Colonnes », choix des colonnes de la table et de son export (Distance toujours) ; Énergie proposée aussi dans la table ; choix gardé par le navigateur.</li>
           <li data-version="1.5.1"><b>1.5.1</b> · 8 décembre 2026 : bloc « Appareil WMLRF », mise à jour : la page envoyée à l'appareil se charge aussitôt, sans « Ouvrir la nouvelle page » ; « Revenir à la page du programme » retiré (page du programme toujours à http://192.168.4.1/?page=programme).</li>
@@ -1558,7 +1564,7 @@
   // modification publiée ; nouvelle fonction : mineur ; correction ou texte : correctif ; profil enregistré ou données
   // échangées avec l'appareil devenus incompatibles : majeur. Ajouter la ligne correspondante à la liste des versions
   // de calculateur.html (avis de mise à jour).
-  const VERSION = '1.6.1';
+  const VERSION = '1.7.0';
 
   // ---------------------------------------------------------------------------
   // Constantes et sources
@@ -2691,10 +2697,10 @@
     'rc-masquees': 'energie',   // colonnes de la table masquées (clés de COLONNES, séparées par des virgules)
     unite: 'mm', sens: 'droite', modev0: 'table', senscible: 'droite', tolsd: '0.1',
     zeroactif: 'oui', ktype: 'v0', kmode: 'chute', sensdevers: 'droite', trainee: 'g7',
-    formecible: 'rectangle', unitefusil: 'mrad'
+    formecible: 'rectangle', unitefusil: 'mrad', rcarrondi: 'non'
   };
   const RADIOS = ['unite', 'sens', 'modev0', 'senscible', 'tolsd', 'zeroactif', 'ktype', 'kmode', 'sensdevers', 'trainee',
-    'formecible', 'unitefusil'];
+    'formecible', 'unitefusil', 'rcarrondi'];
   const CHAMPS_CALIBRATION = ['k-dist', 'k-elev', 'k-vit'];
   const MOA_EN_MRAD = Math.PI / 10.8;
   const IDS = Object.keys(EXEMPLE).filter(k => RADIOS.indexOf(k) < 0);
@@ -3032,28 +3038,34 @@
   // Distance toujours ; les autres au choix (« Colonnes »), gardé avec l'état de la page dans le champ caché rc-masquees :
   // clés des colonnes masquées, séparées par des virgules (au premier passage « energie », la table d'avant 1.6.0).
   // Vent 2, avance, dévers et touché : seulement quand ils sont calculés (si). Écran : textes de la table ; fichier :
-  // virgule décimale, élévation U/D, côté R/L.
+  // virgule décimale, élévation U/D, côté R/L. Chiffres (o, precisionTable) : hausses et dérives au centième de mrad,
+  // temps de vol au millième de s ; « Résultats arrondis » (1.7.0) : tous trois au dixième, au plus près (0,76 → 0,8).
   const nCsv = (v, dec) => (v === null || v === undefined || !isFinite(v)) ? '' : v.toFixed(dec).replace('.', ',');
-  const hautCsv = v => (Math.abs(v) < 0.005 ? '0,00' : nCsv(Math.abs(v), 2) + (v > 0 ? ' U' : ' D'));
-  const coteCsv = v => (Math.abs(v) < 0.005 ? '0,00' : nCsv(Math.abs(v), 2) + (v > 0 ? ' R' : ' L'));
+  const SEUIL_ZERO = { 1: 0.05, 2: 0.005 }, ZERO_CSV = { 1: '0,0', 2: '0,00' };
+  const hautCsv = (v, d) => (Math.abs(v) < SEUIL_ZERO[d] ? ZERO_CSV[d] : nCsv(Math.abs(v), d) + (v > 0 ? ' U' : ' D'));
+  const coteCsv = (v, d) => (Math.abs(v) < SEUIL_ZERO[d] ? ZERO_CSV[d] : nCsv(Math.abs(v), d) + (v > 0 ? ' R' : ' L'));
   const energieJ = (l, c) => 0.5 * c.d.profil.masseGrains * 6.479891e-5 * l.vitesseCibleMS * l.vitesseCibleMS;
+  function precisionTable() {
+    const arrondi = radio('rcarrondi') === 'oui';
+    return { arrondi: arrondi, mrad: arrondi ? 1 : 2, temps: arrondi ? 1 : 3 };
+  }
   const COLONNES = [
     { cle: 'elevation', titre: 'Élévation', csv: 'Élévation (mrad)',
-      ecran: l => fmtSigne(l.elevationMrad, 2), fichier: l => hautCsv(l.elevationMrad) },
+      ecran: (l, c, o) => fmtSigne(l.elevationMrad, o.mrad), fichier: (l, c, o) => hautCsv(l.elevationMrad, o.mrad) },
     { cle: 'derive', titre: 'Dérive', csv: 'Dérive (mrad)',
-      ecran: l => lateral(l.deriveMrad, 2), fichier: l => coteCsv(l.deriveMrad) },
+      ecran: (l, c, o) => lateral(l.deriveMrad, o.mrad), fichier: (l, c, o) => coteCsv(l.deriveMrad, o.mrad) },
     { cle: 'vent2-elevation', titre: 'Élév. vent 2', csv: 'Élévation vent 2 (mrad)', si: c => !!c.s.vent2,
-      ecran: l => fmtSigne(l.vent2.elevationMrad, 2), fichier: l => hautCsv(l.vent2.elevationMrad) },
+      ecran: (l, c, o) => fmtSigne(l.vent2.elevationMrad, o.mrad), fichier: (l, c, o) => hautCsv(l.vent2.elevationMrad, o.mrad) },
     { cle: 'vent2-derive', titre: 'Dérive vent 2', csv: 'Dérive vent 2 (mrad)', si: c => !!c.s.vent2,
-      ecran: l => lateral(l.vent2.deriveMrad, 2), fichier: l => coteCsv(l.vent2.deriveMrad) },
+      ecran: (l, c, o) => lateral(l.vent2.deriveMrad, o.mrad), fichier: (l, c, o) => coteCsv(l.vent2.deriveMrad, o.mrad) },
     { cle: 'avance', titre: 'Avance', csv: 'Avance (mrad)', si: c => c.s.avanceMrad !== null,
-      ecran: l => lateral(l.avanceMrad, 2), fichier: l => coteCsv(l.avanceMrad) },
+      ecran: (l, c, o) => lateral(l.avanceMrad, o.mrad), fichier: (l, c, o) => coteCsv(l.avanceMrad, o.mrad) },
     { cle: 'devers-elevation', titre: 'Élév. dévers', csv: 'Élévation dévers (mrad)', si: c => !!c.s.devers,
-      ecran: l => fmtSigne(l.devers.elevationMrad, 2), fichier: l => hautCsv(l.devers.elevationMrad) },
+      ecran: (l, c, o) => fmtSigne(l.devers.elevationMrad, o.mrad), fichier: (l, c, o) => hautCsv(l.devers.elevationMrad, o.mrad) },
     { cle: 'devers-derive', titre: 'Dérive dévers', csv: 'Dérive dévers (mrad)', si: c => !!c.s.devers,
-      ecran: l => lateral(l.devers.deriveMrad, 2), fichier: l => coteCsv(l.devers.deriveMrad) },
+      ecran: (l, c, o) => lateral(l.devers.deriveMrad, o.mrad), fichier: (l, c, o) => coteCsv(l.devers.deriveMrad, o.mrad) },
     { cle: 'temps', titre: 'Temps de vol', csv: 'Temps de vol (s)',
-      ecran: l => fmt(l.tempsVolS, 3) + ' s', fichier: l => nCsv(l.tempsVolS, 3) },
+      ecran: (l, c, o) => fmt(l.tempsVolS, o.temps) + ' s', fichier: (l, c, o) => nCsv(l.tempsVolS, o.temps) },
     { cle: 'vitesse', titre: 'Vitesse', csv: 'Vitesse (m/s)',
       ecran: l => fmt(l.vitesseCibleMS, 0) + ' m/s', fichier: l => nCsv(l.vitesseCibleMS, 1) },
     { cle: 'mach', titre: 'Mach', csv: 'Mach',
@@ -3089,8 +3101,16 @@
     sauver();
   });
 
+  // « Résultats » : précis (défaut) ou arrondis, pour la table et son export ; gardé avec l'état de la page (rcarrondi).
+  const LEGENDE_TABLE = $('table-legende').textContent;
+  document.querySelectorAll('input[name="rcarrondi"]').forEach(el => el.addEventListener('change', () => {
+    afficherTableCourante();
+    sauver();
+  }));
+
   function afficherTable(c) {
-    const cols = colonnesAffichees(c), distanceCible = c.d.tir.distanceM;
+    const cols = colonnesAffichees(c), distanceCible = c.d.tir.distanceM, o = precisionTable();
+    $('table-legende').textContent = LEGENDE_TABLE + (o.arrondi ? ' Hausses, dérives et temps de vol arrondis au dixième.' : '');
     const tete = $('table-tete');
     tete.innerHTML = '';
     const trt = document.createElement('tr');
@@ -3106,7 +3126,7 @@
     c.lignes.forEach(l => {
       const tr = document.createElement('tr');
       if (Math.abs(l.distanceM - distanceCible) < 1e-9) tr.className = 'cible';
-      [fmt(l.distanceM, 0) + ' m'].concat(cols.map(k => l.erreur ? '—' : k.ecran(l, c))).forEach((t, i) => {
+      [fmt(l.distanceM, 0) + ' m'].concat(cols.map(k => l.erreur ? '—' : k.ecran(l, c, o))).forEach((t, i) => {
         const td = document.createElement('td');
         td.textContent = t;
         if (l.erreur && i > 0) td.className = 'vide';
@@ -3446,8 +3466,9 @@
     const p = c.d.profil, t = c.d.tir, s = c.s;
     const n = nCsv;
     const L = [], groupes = [];   // groupes : réglages et conditions, couples nom ; valeur
-    const maintenant = new Date();
-    groupes.push(['Range card', 'Balistique WMLRF v' + S().VERSION, 'Date', maintenant.toLocaleString('fr-FR')]);
+    const maintenant = new Date(), prec = precisionTable();
+    groupes.push(['Range card', 'Balistique WMLRF v' + S().VERSION, 'Date', maintenant.toLocaleString('fr-FR')]
+      .concat(prec.arrondi ? ['Résultats', 'hausses, dérives et temps de vol arrondis au dixième'] : []));
     const o = tableImportee();
     groupes.push(['V0 (m/s)', n(s.v0MS, 1), 'Poudre (°C)', n(s.tempPoudreC, 1), 'Poids (gr)', n(p.masseGrains, 1), 'Diamètre (mm)', n(p.diametreM * 1000, 2),
       'Longueur (mm)', n(p.longueurM * 1000, 2), 'Traînée', p.traineePerso ? 'table importée (' + (o ? o.source : '') + ')' : 'G7 ' + n(p.bcG7, 3),
@@ -3481,7 +3502,7 @@
     L.push(['Distance (m)'].concat(cols.map(k => k.csv)));
     c.lignes.forEach(l => {
       if (l.erreur) { L.push([n(l.distanceM, 0), 'hors de portée']); return; }
-      L.push([n(l.distanceM, 0)].concat(cols.map(k => k.fichier(l, c))));
+      L.push([n(l.distanceM, 0)].concat(cols.map(k => k.fichier(l, c, prec))));
     });
     const texte = L.map(r => r.map(x => { const v = String(x); return /[;"\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(';')).join('\r\n');
     const blob = new Blob(['﻿' + texte + '\r\n'], { type: 'text/csv;charset=utf-8' });
@@ -3768,7 +3789,7 @@
     if (p) p.etat = etat; else { p = { id: nouvelId(), nom: NOM_EXEMPLE, etat: etat }; profils.profils.push(p); }
     profils.courant = p.id;
     garderProfils();
-    ecrireEtat(Object.assign({}, EXEMPLE, { 'rc-masquees': $('rc-masquees').value }));   // colonnes choisies gardées
+    ecrireEtat(Object.assign({}, EXEMPLE, { 'rc-masquees': $('rc-masquees').value, rcarrondi: radio('rcarrondi') }));   // présentation de la table gardée
     afficherProfils();
     calculer();
   });
